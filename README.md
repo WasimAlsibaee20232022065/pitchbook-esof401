@@ -45,7 +45,7 @@ Every log line is JSON with `level` (INFO / WARNING / ERROR), `message` and the 
 ## Run everything (one command)
 
 ```bash
-git clone https://github.com/<your-user>/pitchbook-esof401.git
+git clone https://github.com/WasimAlsibaee20232022065/pitchbook-esof401.git
 cd pitchbook-esof401
 cp .env.example .env            # Windows PowerShell: copy .env.example .env
 docker compose up -d --build
