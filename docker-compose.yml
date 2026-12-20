@@ -1,0 +1,61 @@
+# PitchBook + its observability stack.  Start everything with:  docker compose up -d --build
+name: pitchbook
+
+services:
+  pitchbook-api:
+    build: .                                  # image built from our Dockerfile
+    image: pitchbook-api:local
+    ports:
+      - "8080:8080"                           # API -> http://localhost:8080
+    environment:
+      STUDENT_NAME: ${STUDENT_NAME:-Waseem Alsibaee}   # values come from the .env file
+      STUDENT_ID: ${STUDENT_ID:-20232022065}
+      LOG_FILE: /logs/pitchbook.log           # JSON logs are also written here
+    volumes:
+      - api-logs:/logs                        # shared with Alloy (read-only there)
+    restart: unless-stopped
+
+  prometheus:                                 # MONITORING: collects metrics
+    image: prom/prometheus:v3.8.0
+    ports:
+      - "9090:9090"                           # http://localhost:9090
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/prometheus/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
+    depends_on:
+      - pitchbook-api
+
+  loki:                                       # LOGGING: stores the log lines
+    image: grafana/loki:3.6.0
+    command: -config.file=/etc/loki/loki-config.yml
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./observability/loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+
+  alloy:                                      # LOGGING: reads the log file and pushes it to Loki
+    image: grafana/alloy:v1.12.0
+    command: run /etc/alloy/config.alloy
+    volumes:
+      - ./observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - api-logs:/logs:ro
+    depends_on:
+      - loki
+      - pitchbook-api
+
+  grafana:                                    # dashboards for metrics AND logs
+    image: grafana/grafana:12.3.0
+    ports:
+      - "3000:3000"                           # http://localhost:3000
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+      - loki
+
+volumes:
+  api-logs:

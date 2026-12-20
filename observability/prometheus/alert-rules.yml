@@ -1,0 +1,33 @@
+groups:
+  - name: pitchbook
+    rules:
+      # More than 5% of requests failed with 5xx during the last minute
+      - alert: PitchBookHighErrorRate
+        expr: |
+          sum(rate(pitchbook_http_requests_total{status=~"5.."}[1m]))
+            / sum(rate(pitchbook_http_requests_total[1m])) > 0.05
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "PitchBook: more than 5% of requests are failing"
+
+      # 95% of requests are slower than 1 second
+      - alert: PitchBookSlowResponses
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(pitchbook_http_request_seconds_bucket[1m]))) > 1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "PitchBook: p95 response time is above 1 second"
+
+      # Prometheus cannot reach the API at all
+      - alert: PitchBookDown
+        expr: up{job="pitchbook-api"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "PitchBook API is down"

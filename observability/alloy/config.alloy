@@ -1,0 +1,34 @@
+// Grafana Alloy pipeline: PitchBook JSON log file  ->  parse  ->  Loki
+
+// 1) find the log file(s) written by the API (shared Docker volume)
+local.file_match "pitchbook" {
+  path_targets = [{"__path__" = "/logs/*.log", "job" = "pitchbook", "service" = "pitchbook-api"}]
+}
+
+// 2) follow the file like `tail -f`
+loki.source.file "pitchbook" {
+  targets    = local.file_match.pitchbook.targets
+  forward_to = [loki.process.pitchbook.receiver]
+}
+
+// 3) read the JSON fields; "level" becomes a label so Grafana can filter on it
+loki.process "pitchbook" {
+  stage.json {
+    expressions = { level = "level", ts = "time" }
+  }
+  stage.labels {
+    values = { level = "" }
+  }
+  stage.timestamp {
+    source = "ts"
+    format = "RFC3339Nano"
+  }
+  forward_to = [loki.write.local_loki.receiver]
+}
+
+// 4) push to Loki's HTTP API
+loki.write "local_loki" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

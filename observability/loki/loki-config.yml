@@ -1,0 +1,26 @@
+# Single-node Loki that keeps its data on the container's local disk
+auth_enabled: false              # one tenant, no login needed for a local demo
+
+server:
+  http_listen_port: 3100
+
+common:
+  path_prefix: /tmp/loki         # writable folder inside the Loki container
+  storage:
+    filesystem:
+      chunks_directory: /tmp/loki/chunks
+      rules_directory: /tmp/loki/rules
+  replication_factor: 1          # only one copy, only one Loki instance
+  ring:
+    kvstore:
+      store: inmemory
+
+schema_config:
+  configs:
+    - from: 2025-01-01
+      store: tsdb                # index format recommended by Grafana
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
